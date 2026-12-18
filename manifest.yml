@@ -1,12 +1,11 @@
 modules:
-  jira:issuePanel:
-    - key: payshield-hello-world-issue-panel
+  jira:globalPage:
+    - key: payshield-dashboard
       resource: main
       resolver:
         function: resolver
       render: native
-      title: payshield
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      title: PayShield
   function:
     - key: resolver
       handler: index.handler
