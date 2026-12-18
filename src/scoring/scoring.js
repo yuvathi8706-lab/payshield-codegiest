@@ -5,6 +5,7 @@ const RISKY_CATEGORIES = ['Cryptocurrency', 'Gambling', 'Gift Cards'];
 const TEN_MIN = 10 * 60 * 1000;
 
 const THRESHOLDS = { medium: 30, high: 60 };
+const MIN_BASELINE_AMOUNT = 20; // tiny amounts (e.g. card-testing charges) are ignored when judging what is 'typical'
 
 // Each rule: id, label, points and a check(txn, ctx) that returns true or false.
 // The label can be a function so it can include real numbers from the transaction.
@@ -65,7 +66,8 @@ function buildContext(txns) {
   const ctx = { median: {}, primaryDevice: {}, velocityIds: new Set() };
   Object.entries(byCustomer).forEach(([cust, list]) => {
     // Customers with fewer than 3 transactions don't have enough history for an amount baseline.
-    ctx.median[cust] = list.length >= 3 ? median(list.map((t) => t.amount)) : 0;
+    const baseline = list.map((t) => t.amount).filter((a) => a >= MIN_BASELINE_AMOUNT);
+    ctx.median[cust] = baseline.length >= 3 ? median(baseline) : 0;
 
     const counts = {};
     list.forEach((t) => { counts[t.deviceId] = (counts[t.deviceId] || 0) + 1; });

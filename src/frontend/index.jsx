@@ -3,7 +3,7 @@ import ForgeReconciler, {
   Box, Inline, Stack, Heading, Text, Strong, Lozenge, Button, Spinner,
   SectionMessage, DynamicTable, Select, Textfield, xcss,
 } from '@forge/react';
-import { invoke } from '@forge/bridge';
+import { invoke, router } from '@forge/bridge';
 
 const cardStyle = xcss({
   backgroundColor: 'elevation.surface.raised',
@@ -20,6 +20,19 @@ const LEVEL_APPEARANCE = { High: 'removed', Medium: 'moved', Low: 'success' };
 const RiskLozenge = ({ level }) => (
   <Lozenge appearance={LEVEL_APPEARANCE[level]} isBold>{level.toUpperCase()}</Lozenge>
 );
+
+const statusAppearance = (s) => {
+  const v = (s || '').toLowerCase();
+  if (v === 'done') return 'success';
+  if (v.includes('progress')) return 'inprogress';
+  return 'default';
+};
+
+const StatusLozenge = ({ status }) =>
+  status === 'No issue' ? <Text>-</Text> : <Lozenge appearance={statusAppearance(status)}>{status.toUpperCase()}</Lozenge>;
+
+const IssueLink = ({ issueKey }) =>
+  issueKey ? <Button appearance="link" onClick={() => router.navigate(`/browse/${issueKey}`)}>{issueKey}</Button> : <Text>-</Text>;
 
 const StatCard = ({ label, value, hint }) => (
   <Box xcss={cardStyle}>
@@ -44,20 +57,58 @@ const App = () => {
   const [level, setLevel] = useState('All');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState(null);
 
-  const load = () => {
-    setData(null);
-    setError(null);
+  // Loads data from the backend. Keeps the old screen visible while refreshing.
+  const refresh = () =>
     invoke('getDashboardData')
-      .then((res) => (res.error ? setError(res.error) : setData(res)))
+      .then((res) => {
+        if (res.error) { setError(res.error); return; }
+        setError(null);
+        setData(res);
+        setSelected((s) => (s ? res.transactions.find((t) => t.transactionId === s.transactionId) || null : null));
+      })
       .catch((e) => setError(String(e)));
-  };
-  useEffect(load, []);
 
-  if (error) return <SectionMessage appearance="error" title="Could not load data"><Text>{error}</Text></SectionMessage>;
+  useEffect(() => { refresh(); }, []);
+
+  const createIssue = (t) => {
+    setBusy(true);
+    setNotice(null);
+    invoke('createJiraIssue', { transactionId: t.transactionId })
+      .then((res) => {
+        if (res.error) setNotice({ type: 'error', text: res.error });
+        else setNotice({ type: 'success', text: `${res.existing ? 'Already linked to' : 'Created'} Jira issue ${res.key}.` });
+        return refresh();
+      })
+      .catch((e) => setNotice({ type: 'error', text: String(e) }))
+      .finally(() => setBusy(false));
+  };
+
+  const createAllHigh = () => {
+    setBusy(true);
+    setNotice(null);
+    invoke('createHighRiskIssues')
+      .then((res) => {
+        if (res.error) setNotice({ type: 'error', text: res.error });
+        else setNotice({ type: 'success', text: res.created.length ? `Created ${res.created.length} Jira issues: ${res.created.join(', ')}` : 'All High-risk transactions already have Jira issues.' });
+        return refresh();
+      })
+      .catch((e) => setNotice({ type: 'error', text: String(e) }))
+      .finally(() => setBusy(false));
+  };
+
+  if (error && !data) return <SectionMessage appearance="error" title="Could not load data"><Text>{error}</Text></SectionMessage>;
   if (!data) return <Spinner size="large" />;
 
   const { summary, transactions } = data;
+  const linked = transactions.filter((t) => t.jiraIssueKey);
+  const countStatus = (fn) => linked.filter((t) => fn((t.status || '').toLowerCase())).length;
+  const done = countStatus((s) => s === 'done');
+  const inProgress = countStatus((s) => s.includes('progress'));
+  const todo = linked.length - done - inProgress;
+
   const term = search.trim().toLowerCase();
   const visible = transactions.filter((t) =>
     (level === 'All' || t.riskLevel === level) &&
@@ -71,6 +122,8 @@ const App = () => {
       { key: 'merchant', content: 'Merchant' },
       { key: 'score', content: 'Score', isSortable: true },
       { key: 'risk', content: 'Risk' },
+      { key: 'jira', content: 'Jira issue' },
+      { key: 'status', content: 'Status' },
       { key: 'action', content: '' },
     ],
   };
@@ -84,6 +137,8 @@ const App = () => {
       { key: t.merchant, content: t.merchant },
       { key: t.riskScore, content: String(t.riskScore) },
       { key: t.riskLevel, content: <RiskLozenge level={t.riskLevel} /> },
+      { key: `j-${t.transactionId}`, content: <IssueLink issueKey={t.jiraIssueKey} /> },
+      { key: `s-${t.transactionId}`, content: <StatusLozenge status={t.status} /> },
       { key: `v-${t.transactionId}`, content: <Button onClick={() => setSelected(t)}>View</Button> },
     ],
   }));
@@ -95,14 +150,24 @@ const App = () => {
           <Heading size="xlarge">PayShield</Heading>
           <Text>Payment fraud intelligence for Jira. Using synthetic sample data.</Text>
         </Stack>
-        <Button appearance="primary" onClick={load}>Reload sample data</Button>
+        <Inline space="space.100">
+          <Button onClick={() => refresh()}>Refresh statuses</Button>
+          <Button appearance="primary" isDisabled={busy} onClick={createAllHigh}>Create issues for all High risk</Button>
+        </Inline>
       </Inline>
+
+      {notice && (
+        <SectionMessage appearance={notice.type === 'error' ? 'error' : 'success'}>
+          <Text>{notice.text}</Text>
+        </SectionMessage>
+      )}
 
       <Inline space="space.200">
         <StatCard label="Transactions" value={summary.total} hint="analysed" />
         <StatCard label="High risk" value={summary.high} hint="score 60 and above" />
         <StatCard label="Medium risk" value={summary.medium} hint="score 30 to 59" />
         <StatCard label="Low risk" value={summary.low} hint="score under 30" />
+        <StatCard label="Investigations" value={linked.length} hint={`To do ${todo} · In progress ${inProgress} · Done ${done}`} />
       </Inline>
 
       <Heading size="medium">Fraud alerts</Heading>
@@ -150,8 +215,18 @@ const App = () => {
                 <Text key={r.ruleId}>+{r.points}  {r.label}</Text>
               ))
             )}
-            <Inline space="space.100">
-              <Button isDisabled>Create Jira issue (Day 4)</Button>
+            <Inline space="space.100" alignBlock="center">
+              {selected.jiraIssueKey ? (
+                <>
+                  <Text>Jira issue:</Text>
+                  <IssueLink issueKey={selected.jiraIssueKey} />
+                  <StatusLozenge status={selected.status} />
+                </>
+              ) : (
+                <Button appearance="primary" isDisabled={busy} onClick={() => createIssue(selected)}>
+                  {busy ? 'Creating...' : 'Create Jira issue'}
+                </Button>
+              )}
               <Button onClick={() => setSelected(null)}>Close</Button>
             </Inline>
           </Stack>
