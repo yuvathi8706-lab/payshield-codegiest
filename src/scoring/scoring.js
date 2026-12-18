@@ -93,7 +93,7 @@ function riskLevel(score) {
 
 // Takes raw transactions (amount may be a string from CSV) and returns them with scores added.
 function scoreTransactions(rawTxns) {
-  const txns = rawTxns.map((t) => ({ ...t, amount: Number(t.amount) }));
+  const txns = rawTxns.map((t) => ({ ...t, amount: Number(t.amount), cardPresent: String(t.cardPresent).trim().toLowerCase() }));
   const ctx = buildContext(txns);
   return txns.map((t) => {
     const triggeredRules = RULES.filter((r) => r.check(t, ctx))

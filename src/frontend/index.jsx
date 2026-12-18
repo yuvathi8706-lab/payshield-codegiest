@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Box, Inline, Stack, Heading, Text, Strong, Lozenge, Button, Spinner,
-  SectionMessage, DynamicTable, Select, Textfield, xcss,
+  SectionMessage, DynamicTable, Select, Textfield, TextArea, FilePicker, xcss,
 } from '@forge/react';
 import { invoke, router } from '@forge/bridge';
 
@@ -59,6 +59,7 @@ const App = () => {
   const [selected, setSelected] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [pasted, setPasted] = useState('');
 
   // Loads data from the backend. Keeps the old screen visible while refreshing.
   const refresh = () =>
@@ -82,6 +83,33 @@ const App = () => {
         else setNotice({ type: 'success', text: `${res.existing ? 'Already linked to' : 'Created'} Jira issue ${res.key}.` });
         return refresh();
       })
+      .catch((e) => setNotice({ type: 'error', text: String(e) }))
+      .finally(() => setBusy(false));
+  };
+
+  const sendUpload = (payload) => {
+    setBusy(true);
+    setNotice(null);
+    invoke('uploadCsv', payload)
+      .then((res) => {
+        if (res.error) { setNotice({ type: 'error', text: res.error }); return undefined; }
+        setNotice({ type: 'success', text: `Loaded ${res.count} transactions from ${res.name}.` });
+        setSelected(null);
+        return refresh();
+      })
+      .catch((e) => setNotice({ type: 'error', text: String(e) }))
+      .finally(() => setBusy(false));
+  };
+
+  const onFiles = (files) => {
+    if (files && files.length) sendUpload({ data: files[0].data, fileName: files[0].name });
+  };
+
+  const useSample = () => {
+    setBusy(true);
+    setNotice(null);
+    invoke('useSampleData')
+      .then(() => { setSelected(null); setNotice({ type: 'success', text: 'Switched back to the built-in sample data.' }); return refresh(); })
       .catch((e) => setNotice({ type: 'error', text: String(e) }))
       .finally(() => setBusy(false));
   };
@@ -148,7 +176,7 @@ const App = () => {
       <Inline spread="space-between" alignBlock="center">
         <Stack space="space.050">
           <Heading size="xlarge">PayShield</Heading>
-          <Text>Payment fraud intelligence for Jira. Using synthetic sample data.</Text>
+          <Text>Payment fraud intelligence for Jira.</Text>
         </Stack>
         <Inline space="space.100">
           <Button onClick={() => refresh()}>Refresh statuses</Button>
@@ -161,6 +189,31 @@ const App = () => {
           <Text>{notice.text}</Text>
         </SectionMessage>
       )}
+
+      <Box xcss={cardStyle}>
+        <Stack space="space.150">
+          <Inline spread="space-between" alignBlock="center">
+            <Stack space="space.050">
+              <Text><Strong>Data source</Strong></Text>
+              <Text>{data.datasetName} · {summary.total} transactions</Text>
+            </Stack>
+            {data.datasetId !== 'sample' && (
+              <Button isDisabled={busy} onClick={useSample}>Switch back to sample data</Button>
+            )}
+          </Inline>
+          <FilePicker
+            label="Upload a transaction CSV"
+            description="Required columns are listed in docs/data-structure.md. Use synthetic data only."
+            onChange={onFiles}
+          />
+          <TextArea placeholder="Or paste CSV text here, including the header row" onChange={(e) => setPasted(e.target.value)} />
+          <Inline>
+            <Button isDisabled={busy || !pasted.trim()} onClick={() => sendUpload({ text: pasted, fileName: 'Pasted CSV' })}>
+              Analyse pasted CSV
+            </Button>
+          </Inline>
+        </Stack>
+      </Box>
 
       <Inline space="space.200">
         <StatCard label="Transactions" value={summary.total} hint="analysed" />

@@ -1,7 +1,7 @@
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
 import { kvs } from '@forge/kvs';
-import { parseCsv, validateTransactions } from '../scoring/csv';
+import { parseCsv, validateTransactions, decodeFileData } from '../scoring/csv';
 import { scoreTransactions, summarize } from '../scoring/scoring';
 import { SAMPLE_CSV } from '../data/sampleCsv';
 
@@ -10,20 +10,30 @@ const PROJECT_KEY = 'PAYS';
 const ISSUE_TYPE = 'Task';
 // ------------------------------------------------------------
 
-const LINKS_KEY = 'issue-links'; // one stored object: { "TXN-100115": "PAYS-2", ... }
+const DATASET_KEY = 'dataset'; // the uploaded file, if any: { id, name, csv, uploadedAt }
+const SAMPLE_ID = 'sample';
+const MAX_ROWS = 1000; // keeps the stored file well inside Forge's per-value storage limit
+const MAX_CHARS = 200000;
+const linksKey = (datasetId) => `issue-links:${datasetId}`; // { "TXN-100115": "PAYS-2", ... } per dataset
 const JSON_HEADERS = { Accept: 'application/json', 'Content-Type': 'application/json' };
 
 const resolver = new Resolver();
 
-function getScored() {
-  const rows = parseCsv(SAMPLE_CSV);
+async function loadDataset() {
+  const stored = await kvs.get(DATASET_KEY);
+  if (stored && stored.csv) return stored;
+  return { id: SAMPLE_ID, name: 'Built-in sample data', csv: SAMPLE_CSV };
+}
+
+function getScored(dataset) {
+  const rows = parseCsv(dataset.csv);
   const check = validateTransactions(rows);
   if (!check.ok) throw new Error(check.error);
   return scoreTransactions(rows).sort((a, b) => b.riskScore - a.riskScore);
 }
 
-async function loadLinks() {
-  return (await kvs.get(LINKS_KEY)) || {};
+async function loadLinks(datasetId) {
+  return (await kvs.get(linksKey(datasetId))) || {};
 }
 
 // Asks Jira for the current status of every linked issue (this is how we track investigations).
@@ -78,7 +88,7 @@ function buildDescription(t) {
 }
 
 // Creates the Jira issue for one transaction, unless one already exists.
-async function createIssueFor(txn, links) {
+async function createIssueFor(txn, links, datasetId) {
   if (links[txn.transactionId]) return { key: links[txn.transactionId], existing: true };
 
   const res = await api.asUser().requestJira(route`/rest/api/3/issue`, {
@@ -98,20 +108,54 @@ async function createIssueFor(txn, links) {
   }
   const data = await res.json();
   links[txn.transactionId] = data.key;
-  await kvs.set(LINKS_KEY, links);
+  await kvs.set(linksKey(datasetId), links);
   return { key: data.key, existing: false };
 }
 
 resolver.define('getDashboardData', async () => {
   try {
-    const scored = getScored();
-    const links = await loadLinks();
+    const dataset = await loadDataset();
+    const scored = getScored(dataset);
+    const links = await loadLinks(dataset.id);
     const statuses = await fetchStatuses(Object.values(links));
     const transactions = scored.map((t) => {
       const key = links[t.transactionId] || null;
       return { ...t, jiraIssueKey: key, status: key ? statuses[key] || 'Unknown' : 'No issue' };
     });
-    return { summary: summarize(transactions), transactions, projectKey: PROJECT_KEY };
+    return {
+      summary: summarize(transactions),
+      transactions,
+      projectKey: PROJECT_KEY,
+      datasetId: dataset.id,
+      datasetName: dataset.name,
+    };
+  } catch (e) {
+    return { error: e.message };
+  }
+});
+
+// Receives a CSV (from the file picker or pasted text), validates it and stores it.
+resolver.define('uploadCsv', async ({ payload }) => {
+  try {
+    const text = payload.text != null ? String(payload.text) : decodeFileData(payload.data);
+    if (!text.trim()) return { error: 'The file is empty.' };
+    if (text.length > MAX_CHARS) return { error: `The file is too large (limit about ${MAX_ROWS} transactions).` };
+    const rows = parseCsv(text);
+    if (rows.length > MAX_ROWS) return { error: `Too many rows (${rows.length}). The limit is ${MAX_ROWS} transactions.` };
+    const check = validateTransactions(rows);
+    if (!check.ok) return { error: check.error };
+    const name = payload.fileName || 'Uploaded CSV';
+    await kvs.set(DATASET_KEY, { id: `upload-${Date.now()}`, name, csv: text, uploadedAt: new Date().toISOString() });
+    return { count: rows.length, name };
+  } catch (e) {
+    return { error: e.message };
+  }
+});
+
+resolver.define('useSampleData', async () => {
+  try {
+    await kvs.delete(DATASET_KEY);
+    return { ok: true };
   } catch (e) {
     return { error: e.message };
   }
@@ -119,10 +163,11 @@ resolver.define('getDashboardData', async () => {
 
 resolver.define('createJiraIssue', async ({ payload }) => {
   try {
-    const txn = getScored().find((t) => t.transactionId === payload.transactionId);
+    const dataset = await loadDataset();
+    const txn = getScored(dataset).find((t) => t.transactionId === payload.transactionId);
     if (!txn) return { error: 'Transaction not found.' };
-    const links = await loadLinks();
-    const result = await createIssueFor(txn, links);
+    const links = await loadLinks(dataset.id);
+    const result = await createIssueFor(txn, links, dataset.id);
     return { key: result.key, existing: result.existing };
   } catch (e) {
     return { error: e.message };
@@ -131,11 +176,12 @@ resolver.define('createJiraIssue', async ({ payload }) => {
 
 resolver.define('createHighRiskIssues', async () => {
   try {
-    const links = await loadLinks();
+    const dataset = await loadDataset();
+    const links = await loadLinks(dataset.id);
     const created = [];
-    for (const txn of getScored().filter((t) => t.riskLevel === 'High')) {
+    for (const txn of getScored(dataset).filter((t) => t.riskLevel === 'High')) {
       if (!links[txn.transactionId]) {
-        const r = await createIssueFor(txn, links);
+        const r = await createIssueFor(txn, links, dataset.id);
         created.push(r.key);
       }
     }
