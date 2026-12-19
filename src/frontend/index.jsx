@@ -199,6 +199,14 @@ const App = () => {
     { key: 'Low', value: '#22A06B' },
   ];
 
+  const projectOptions = (data.projects || []).map((p) => ({ label: `${p.name} (${p.key})`, value: p.key }));
+  const currentProject = projectOptions.find((o) => o.value === data.projectKey);
+  const chooseProject = (opt) => {
+    invoke('saveSettings', { projectKey: opt.value })
+      .then(() => { setNotice({ type: 'success', text: `New issues will be created in ${opt.label}.` }); return refresh(); })
+      .catch((e) => setNotice({ type: 'error', text: String(e) }));
+  };
+
   const term = search.trim().toLowerCase();
   const visible = transactions.filter((t) =>
     (level === 'All' || t.riskLevel === level) &&
@@ -244,7 +252,7 @@ const App = () => {
         </Stack>
         <Inline space="space.100">
           <Button onClick={() => refresh()}>Refresh statuses</Button>
-          <Button appearance="primary" isDisabled={busy} onClick={createAllHigh}>Create issues for all High risk</Button>
+          <Button appearance="primary" isDisabled={busy || !data.projectKey} onClick={createAllHigh}>Create issues for all High risk</Button>
         </Inline>
       </Inline>
 
@@ -253,6 +261,31 @@ const App = () => {
           <Text>{notice.text}</Text>
         </SectionMessage>
       )}
+
+      <Box xcss={cardStyle}>
+        <Stack space="space.100">
+          <Text><Strong>Investigation project</Strong></Text>
+          <Text>Jira issues for suspicious transactions are created in this project.</Text>
+          {projectOptions.length === 0 ? (
+            <SectionMessage appearance="warning">
+              <Text>No Jira projects found. Create a Jira software project first, then reload this page.</Text>
+            </SectionMessage>
+          ) : (
+            <Box xcss={xcss({ width: '320px' })}>
+              <Select
+                key={data.projectKey || 'none'}
+                options={projectOptions}
+                defaultValue={currentProject}
+                placeholder="Choose a project"
+                onChange={chooseProject}
+              />
+            </Box>
+          )}
+          {!data.projectKey && projectOptions.length > 0 && (
+            <SectionMessage appearance="warning"><Text>Choose a project before creating issues.</Text></SectionMessage>
+          )}
+        </Stack>
+      </Box>
 
       <Box xcss={cardStyle}>
         <Stack space="space.150">
@@ -366,7 +399,7 @@ const App = () => {
                   <StatusLozenge txn={selected} />
                 </>
               ) : (
-                <Button appearance="primary" isDisabled={busy} onClick={() => createIssue(selected)}>
+                <Button appearance="primary" isDisabled={busy || !data.projectKey} onClick={() => createIssue(selected)}>
                   {busy ? 'Creating...' : 'Create Jira issue'}
                 </Button>
               )}
