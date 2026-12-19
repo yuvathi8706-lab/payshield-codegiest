@@ -221,12 +221,14 @@ const App = () => {
   const rows = visible.map((t) => ({
     key: t.transactionId,
     cells: [
-      { key: t.transactionId, content: t.transactionId },
-      { key: t.customerId, content: t.customerId },
-      { key: t.amount, content: `${t.currency} ${t.amount.toLocaleString()}` },
-      { key: t.merchant, content: t.merchant },
+      // Every cell key must be unique within its row, so most are prefixed with the column name.
+      // Only the Score key stays a plain number because the table sorts on it.
+      { key: `id-${t.transactionId}`, content: t.transactionId },
+      { key: `cust-${t.customerId}`, content: t.customerId },
+      { key: `amt-${t.amount}`, content: `${t.currency} ${t.amount.toLocaleString()}` },
+      { key: `mer-${t.merchant}`, content: t.merchant },
       { key: t.riskScore, content: String(t.riskScore) },
-      { key: t.riskLevel, content: <RiskLozenge level={t.riskLevel} /> },
+      { key: `lvl-${t.riskLevel}`, content: <RiskLozenge level={t.riskLevel} /> },
       { key: `j-${t.transactionId}`, content: <IssueLink issueKey={t.jiraIssueKey} /> },
       { key: `s-${t.transactionId}`, content: <StatusLozenge txn={t} /> },
       { key: `v-${t.transactionId}`, content: <Button onClick={() => setSelected(t)}>View</Button> },
@@ -320,6 +322,7 @@ const App = () => {
       </Inline>
 
       <DynamicTable
+        key={data.datasetId}
         head={head}
         rows={rows}
         rowsPerPage={10}
