@@ -36,23 +36,46 @@ async function loadLinks(datasetId) {
   return (await kvs.get(linksKey(datasetId))) || {};
 }
 
-// Asks Jira for the current status of every linked issue (this is how we track investigations).
+// Asks Jira for the current state of every linked issue (this is how we track investigations).
+// Uses Jira's status category (new / indeterminate / done) so it works with any workflow's status names.
+const FIELDS = 'status,assignee,updated';
+
+function toInfo(issue) {
+  const f = issue.fields || {};
+  return {
+    status: f.status ? f.status.name : 'Unknown',
+    category: f.status && f.status.statusCategory ? f.status.statusCategory.key : 'new',
+    assignee: f.assignee ? f.assignee.displayName : 'Unassigned',
+    updated: f.updated || null,
+  };
+}
+
 async function fetchStatuses(keys) {
-  if (!keys.length) return {};
+  const out = {};
+  if (!keys.length) return out;
   try {
     const res = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
       method: 'POST',
       headers: JSON_HEADERS,
-      body: JSON.stringify({ jql: `key in (${keys.join(',')})`, fields: ['status'], maxResults: 100 }),
+      body: JSON.stringify({ jql: `key in (${keys.join(',')})`, fields: FIELDS.split(','), maxResults: 100 }),
     });
-    if (!res.ok) return {};
-    const data = await res.json();
-    const out = {};
-    (data.issues || []).forEach((i) => { out[i.key] = i.fields.status.name; });
-    return out;
+    if (res.ok) {
+      const data = await res.json();
+      (data.issues || []).forEach((i) => { out[i.key] = toInfo(i); });
+    }
   } catch (e) {
-    return {};
+    // fall through to the per-issue lookup below
   }
+  // Search can lag behind for brand-new issues, so fetch any missing ones directly.
+  for (const key of keys.filter((k) => !out[k])) {
+    try {
+      const res = await api.asUser().requestJira(route`/rest/api/3/issue/${key}?fields=${FIELDS}`);
+      if (res.ok) out[key] = toInfo(await res.json());
+    } catch (e) {
+      // leave it out; the dashboard will show Unknown
+    }
+  }
+  return out;
 }
 
 const p = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
@@ -120,7 +143,15 @@ resolver.define('getDashboardData', async () => {
     const statuses = await fetchStatuses(Object.values(links));
     const transactions = scored.map((t) => {
       const key = links[t.transactionId] || null;
-      return { ...t, jiraIssueKey: key, status: key ? statuses[key] || 'Unknown' : 'No issue' };
+      const info = key ? statuses[key] : null;
+      return {
+        ...t,
+        jiraIssueKey: key,
+        status: key ? (info ? info.status : 'Unknown') : 'No issue',
+        statusCategory: info ? info.category : 'new',
+        assignee: info ? info.assignee : null,
+        updatedAt: info ? info.updated : null,
+      };
     });
     return {
       summary: summarize(transactions),

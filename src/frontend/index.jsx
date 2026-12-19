@@ -21,15 +21,13 @@ const RiskLozenge = ({ level }) => (
   <Lozenge appearance={LEVEL_APPEARANCE[level]} isBold>{level.toUpperCase()}</Lozenge>
 );
 
-const statusAppearance = (s) => {
-  const v = (s || '').toLowerCase();
-  if (v === 'done') return 'success';
-  if (v.includes('progress')) return 'inprogress';
-  return 'default';
-};
+// Jira groups every workflow status into three categories, so this works whatever the statuses are called.
+const CATEGORY_APPEARANCE = { done: 'success', indeterminate: 'inprogress', new: 'default' };
 
-const StatusLozenge = ({ status }) =>
-  status === 'No issue' ? <Text>-</Text> : <Lozenge appearance={statusAppearance(status)}>{status.toUpperCase()}</Lozenge>;
+const StatusLozenge = ({ txn }) =>
+  txn.status === 'No issue'
+    ? <Text>-</Text>
+    : <Lozenge appearance={CATEGORY_APPEARANCE[txn.statusCategory] || 'default'}>{txn.status.toUpperCase()}</Lozenge>;
 
 const IssueLink = ({ issueKey }) =>
   issueKey ? <Button appearance="link" onClick={() => router.navigate(`/browse/${issueKey}`)}>{issueKey}</Button> : <Text>-</Text>;
@@ -132,9 +130,8 @@ const App = () => {
 
   const { summary, transactions } = data;
   const linked = transactions.filter((t) => t.jiraIssueKey);
-  const countStatus = (fn) => linked.filter((t) => fn((t.status || '').toLowerCase())).length;
-  const done = countStatus((s) => s === 'done');
-  const inProgress = countStatus((s) => s.includes('progress'));
+  const done = linked.filter((t) => t.statusCategory === 'done').length;
+  const inProgress = linked.filter((t) => t.statusCategory === 'indeterminate').length;
   const todo = linked.length - done - inProgress;
 
   const term = search.trim().toLowerCase();
@@ -166,7 +163,7 @@ const App = () => {
       { key: t.riskScore, content: String(t.riskScore) },
       { key: t.riskLevel, content: <RiskLozenge level={t.riskLevel} /> },
       { key: `j-${t.transactionId}`, content: <IssueLink issueKey={t.jiraIssueKey} /> },
-      { key: `s-${t.transactionId}`, content: <StatusLozenge status={t.status} /> },
+      { key: `s-${t.transactionId}`, content: <StatusLozenge txn={t} /> },
       { key: `v-${t.transactionId}`, content: <Button onClick={() => setSelected(t)}>View</Button> },
     ],
   }));
@@ -215,7 +212,7 @@ const App = () => {
         </Stack>
       </Box>
 
-      <Inline space="space.200">
+      <Inline space="space.200" shouldWrap>
         <StatCard label="Transactions" value={summary.total} hint="analysed" />
         <StatCard label="High risk" value={summary.high} hint="score 60 and above" />
         <StatCard label="Medium risk" value={summary.medium} hint="score 30 to 59" />
@@ -268,12 +265,17 @@ const App = () => {
                 <Text key={r.ruleId}>+{r.points}  {r.label}</Text>
               ))
             )}
+            {selected.jiraIssueKey && (
+              <Text>
+                Investigation: {selected.status} · Assignee: {selected.assignee} · Last updated: {selected.updatedAt ? new Date(selected.updatedAt).toLocaleString() : 'n/a'}
+              </Text>
+            )}
             <Inline space="space.100" alignBlock="center">
               {selected.jiraIssueKey ? (
                 <>
                   <Text>Jira issue:</Text>
                   <IssueLink issueKey={selected.jiraIssueKey} />
-                  <StatusLozenge status={selected.status} />
+                  <StatusLozenge txn={selected} />
                 </>
               ) : (
                 <Button appearance="primary" isDisabled={busy} onClick={() => createIssue(selected)}>
