@@ -3,6 +3,7 @@ import ForgeReconciler, {
   Box, Inline, Stack, Heading, Text, Strong, Lozenge, Button, Spinner,
   SectionMessage, DynamicTable, Select, Textfield, TextArea, FilePicker, xcss,
 } from '@forge/react';
+import * as UIKit from '@forge/react';
 import { invoke, router } from '@forge/bridge';
 
 const cardStyle = xcss({
@@ -41,6 +42,44 @@ const StatCard = ({ label, value, hint }) => (
     </Stack>
   </Box>
 );
+
+const chartCardStyle = xcss({
+  backgroundColor: 'elevation.surface.raised',
+  borderColor: 'color.border',
+  borderStyle: 'solid',
+  borderWidth: 'border.width',
+  borderRadius: 'border.radius',
+  padding: 'space.200',
+  minWidth: '300px',
+});
+
+// If a chart ever fails to render, show a note instead of breaking the whole dashboard.
+class ChartBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? <Text>Chart unavailable.</Text> : this.props.children; }
+}
+
+const ChartCard = ({ title, subtitle, isEmpty, children }) => (
+  <Box xcss={chartCardStyle}>
+    <Stack space="space.100">
+      <Text><Strong>{title}</Strong></Text>
+      <Text>{subtitle}</Text>
+      {isEmpty ? <Text>No data yet.</Text> : <ChartBoundary>{children}</ChartBoundary>}
+    </Stack>
+  </Box>
+);
+
+const RULE_NAMES = {
+  HIGH_AMOUNT: 'Unusually high amount',
+  RISKY_MERCHANT: 'Risky merchant category',
+  IP_MISMATCH: 'IP country mismatch',
+  COUNTRY_MISMATCH: 'Foreign transaction country',
+  NEW_DEVICE: 'New device',
+  VELOCITY: 'Rapid repeat transactions',
+  CNP_LARGE: 'Large card-not-present',
+  ODD_HOURS: 'Odd hours (00:00-05:00)',
+};
 
 const LEVEL_OPTIONS = [
   { label: 'All risk levels', value: 'All' },
@@ -134,6 +173,32 @@ const App = () => {
   const inProgress = linked.filter((t) => t.statusCategory === 'indeterminate').length;
   const todo = linked.length - done - inProgress;
 
+  const { DonutChart, HorizontalBarChart, BarChart } = UIKit;
+  const flagged = transactions.filter((t) => t.riskLevel !== 'Low');
+  const ruleCounts = {};
+  const categoryCounts = {};
+  flagged.forEach((t) => {
+    t.triggeredRules.forEach((r) => { ruleCounts[r.ruleId] = (ruleCounts[r.ruleId] || 0) + 1; });
+    categoryCounts[t.merchantCategory] = (categoryCounts[t.merchantCategory] || 0) + 1;
+  });
+  const ruleData = Object.entries(ruleCounts)
+    .sort((a, b) => b[1] - a[1])
+    .map(([id, count]) => ({ rule: RULE_NAMES[id] || id, count }));
+  const categoryData = Object.entries(categoryCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([category, count]) => ({ category, count }));
+  const donutData = [
+    { level: 'High', count: summary.high },
+    { level: 'Medium', count: summary.medium },
+    { level: 'Low', count: summary.low },
+  ];
+  const levelPalette = [
+    { key: 'High', value: '#C9372C' },
+    { key: 'Medium', value: '#E2B203' },
+    { key: 'Low', value: '#22A06B' },
+  ];
+
   const term = search.trim().toLowerCase();
   const visible = transactions.filter((t) =>
     (level === 'All' || t.riskLevel === level) &&
@@ -172,8 +237,8 @@ const App = () => {
     <Stack space="space.300">
       <Inline spread="space-between" alignBlock="center">
         <Stack space="space.050">
-          <Heading size="xlarge">PayShield</Heading>
-          <Text>Payment fraud intelligence for Jira.</Text>
+          <Text><Strong>Payment fraud intelligence for Jira</Strong></Text>
+          <Text>Detect suspicious payments, see exactly why, and investigate them as Jira issues.</Text>
         </Stack>
         <Inline space="space.100">
           <Button onClick={() => refresh()}>Refresh statuses</Button>
@@ -218,6 +283,26 @@ const App = () => {
         <StatCard label="Medium risk" value={summary.medium} hint="score 30 to 59" />
         <StatCard label="Low risk" value={summary.low} hint="score under 30" />
         <StatCard label="Investigations" value={linked.length} hint={`To do ${todo} · In progress ${inProgress} · Done ${done}`} />
+      </Inline>
+
+      <Heading size="medium">Risk analytics</Heading>
+      <Inline space="space.200" shouldWrap alignBlock="start">
+        <ChartCard title="Risk distribution" subtitle="All analysed transactions" isEmpty={summary.total === 0}>
+          <DonutChart
+            data={donutData}
+            colorAccessor="level"
+            labelAccessor="level"
+            valueAccessor="count"
+            colorPalette={levelPalette}
+            showMarkLabels
+          />
+        </ChartCard>
+        <ChartCard title="What triggers alerts" subtitle="Rules fired on Medium and High transactions" isEmpty={ruleData.length === 0}>
+          <HorizontalBarChart data={ruleData} xAccessor="rule" yAccessor="count" height={300} />
+        </ChartCard>
+        <ChartCard title="Flagged by merchant category" subtitle="Medium and High transactions" isEmpty={categoryData.length === 0}>
+          <BarChart data={categoryData} xAccessor="category" yAccessor="count" height={300} />
+        </ChartCard>
       </Inline>
 
       <Heading size="medium">Fraud alerts</Heading>
