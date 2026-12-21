@@ -1,0 +1,31 @@
+transactionId,timestamp,customerId,amount,currency,merchant,merchantCategory,transactionCountry,customerHomeCountry,ipCountry,deviceId,paymentMethod,cardPresent
+E-0001,2026-12-02T11:07:00Z,CUST-2,1026.68,USD,Amazon,Retail,US,US,US,DEV-2,credit_card,true
+E-0002,2026-12-03T12:14:00Z,CUST-3,905.59,USD,Amazon,Retail,US,US,US,DEV-3,credit_card,true
+E-0003,2026-12-04T13:21:00Z,CUST-4,1255.65,USD,Amazon,Retail,US,US,US,DEV-4,credit_card,true
+E-0004,2026-12-05T14:28:00Z,CUST-1,850.71,USD,Amazon,Retail,US,US,US,DEV-1,credit_card,true
+E-0005,2026-12-06T15:35:00Z,CUST-2,1175.12,USD,Amazon,Retail,US,US,US,DEV-2,credit_card,true
+E-0006,2026-12-07T16:42:00Z,CUST-3,999999999,USD,Amazon,Retail,US,US,US,DEV-3,credit_card,true
+E-0007,2026-12-08T17:49:00Z,CUST-4,0,USD,Amazon,Retail,US,US,US,DEV-4,credit_card,true
+E-0008,2026-12-09T18:56:00Z,CUST-1,-250,USD,Amazon,Retail,US,US,US,DEV-1,credit_card,true
+E-0009,2026-12-01T19:03:00Z,CUST-2,826.25,USD,Amazon,Retail,US,US,US,DEV-2,credit_card,true
+E-0010,2026-12-02T10:10:00Z,CUST-3,1103.55,USD,Amazon,Retail,US,US,US,DEV-3,credit_card,true
+E-0011,2026-12-03T11:17:00Z,CUST-4,848.9,USD,Amazon,Retail,us,US, us ,DEV-4,credit_card,true
+E-0012,2026-12-04T12:24:00Z,CUST-1,863.5,USD,Amazon,Retail,us,US, us ,DEV-1,credit_card,true
+E-0013,2026-12-05T13:31:00Z,CUST-2,1097.16,USD,Amazon,Retail,us,US, us ,DEV-2,credit_card,true
+E-0014,2026-12-06T14:38:00Z,CUST-3,1378.8,USD,Amazon,Retail,US,US,US,DEV-3,credit_card,true
+E-0015,2026-12-07T15:45:00Z,CUST-4,886.66,USD,Amazon,Retail,US,US,US,DEV-4,credit_card,true
+E-0016,2026-12-08T16:52:00Z,CUST-1,956.27,USD,Amazon,Retail,US,US,US,DEV-1,credit_card,true
+E-0017,2026-12-09T17:59:00Z,CUST-2,1239.2,USD,Amazon,Retail,US,US,US,DEV-2,credit_card,true
+E-0018,2026-12-01T18:06:00Z,CUST-3,1463.4,USD,Amazon,Retail,US,US,US,DEV-3,credit_card,true
+E-0019,2026-12-02T19:13:00Z,CUST-4,1203.97,USD,Amazon,Retail,US,US,US,DEV-4,credit_card,true
+E-0020,2026-12-03T10:20:00Z,CUST-1,1077.68,USD,Amazon,Retail,US,US,US,DEV-1,credit_card,true
+E-0021,2026-12-04T11:27:00Z,CUST-2,1483.38,USD,Amazon,Retail,US,US,US,DEV-2,credit_card,true
+E-0022,2026-12-05T12:34:00Z,CUST-3,832.61,USD,Amazon,Retail,US,US,US,DEV-3,credit_card,true
+E-0023,2026-12-06T13:41:00Z,CUST-4,1400.93,USD,Amazon,Retail,US,US,US,DEV-4,credit_card,true
+E-0024,2026-12-07T14:48:00Z,CUST-1,1002.73,USD,Amazon,Retail,US,US,US,DEV-1,credit_card,true
+E-0025,2026-12-08T15:55:00Z,CUST-2,900.98,USD,Amazon,Retail,US,US,US,DEV-2,credit_card,true
+E-0026,2026-12-09T16:02:00Z,CUST-3,882.45,USD,Amazon,Retail,US,US,US,DEV-3,credit_card,true
+E-0027,2026-12-01T17:09:00Z,CUST-4,1015.94,USD,Amazon,Retail,US,US,US,DEV-4,credit_card,true
+E-0028,2026-12-02T18:16:00Z,CUST-1,1371.29,USD,Amazon,Retail,US,US,US,DEV-1,credit_card,true
+E-0029,2026-12-03T19:23:00Z,CUST-2,926.51,USD,Amazon,Retail,US,US,US,DEV-2,credit_card,true
+E-0030,2026-12-04T10:30:00Z,CUST-3,1207.12,USD,Amazon,Retail,US,US,US,DEV-3,credit_card,true

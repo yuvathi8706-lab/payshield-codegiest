@@ -1,0 +1,1 @@
+transactionId,timestamp,customerId,amount,currency,merchant,merchantCategory,transactionCountry,customerHomeCountry,ipCountry,deviceId,paymentMethod,cardPresent

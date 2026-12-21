@@ -1,0 +1,5 @@
+transactionId,timestamp,customerId,amount,currency,merchant,merchantCategory,transactionCountry,customerHomeCountry,ipCountry,deviceId,paymentMethod,cardPresent
+UP-9001,2026-12-01T08:19:00Z,CUST-1009,1943.28,USD,Amazon,Retail,US,US,US,DEV-2009,credit_card,true
+UP-9002,2026-12-01T08:21:00Z,CUST-1018,1572.35,USD,Netflix,Subscription,US,US,US,DEV-2018,debit_card,false
+UP-9003,2026-12-01T09:59:00Z,CUST-1032,479.42,GBP,Netflix,Subscription,GB,GB,GB,DEV-2032,debit_card,true
+UP-9004,2026-12-01T10:24:00Z,CUST-1026,lots,EUR,IndianOil,Fuel,DE,DE,DE,DEV-2026,upi,false

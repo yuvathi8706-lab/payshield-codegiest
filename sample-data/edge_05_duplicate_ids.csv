@@ -1,0 +1,6 @@
+transactionId,timestamp,customerId,amount,currency,merchant,merchantCategory,transactionCountry,customerHomeCountry,ipCountry,deviceId,paymentMethod,cardPresent
+E-0001,2026-12-02T11:07:00Z,CUST-2,1026.68,USD,Amazon,Retail,US,US,US,DEV-2,credit_card,true
+E-0002,2026-12-03T12:14:00Z,CUST-3,905.59,USD,Amazon,Retail,US,US,US,DEV-3,credit_card,true
+E-0003,2026-12-04T13:21:00Z,CUST-4,1255.65,USD,Amazon,Retail,US,US,US,DEV-4,credit_card,true
+E-0001,2026-12-05T14:28:00Z,CUST-1,850.71,USD,Amazon,Retail,US,US,US,DEV-1,credit_card,true
+E-0005,2026-12-06T15:35:00Z,CUST-2,1175.12,USD,Amazon,Retail,US,US,US,DEV-2,credit_card,true
