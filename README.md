@@ -1,6 +1,6 @@
 # PayShield
 
-**AI-powered payment fraud detection and intelligence for Jira.**
+**Explainable payment fraud detection and intelligence for Jira.**
 
 PayShield helps fraud teams detect suspicious payments, understand exactly why they were flagged, and manage the investigation as Jira issues, all without leaving Jira.
 
